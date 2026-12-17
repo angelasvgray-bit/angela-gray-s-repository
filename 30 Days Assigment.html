@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>30 Days, 30 Builds</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF1F6; --surface:#FFFFFF; --ink:#14203A; --muted:#55617C; --line:#CBD3E2;
+  --accent:#2B5BFF; --accent-ink:#FFFFFF; --sun:#FFC93C; --sun-ink:#14203A;
+  --tile-done:#14203A; --tile-done-ink:#F3F5FA; --tile-done-muted:#A9B4CC;
+  --map-water:#0D1830; --map-land:#1E2C49; --map-edge:#3C5280; --map-text:#E4E9F5; --map-muted:#93A0BE;
+  --map-card:#16223D; --pin:#FFC93C; --pin-active:#FF6B4A;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C1222; --surface:#151E35; --ink:#E7ECF6; --muted:#9AA6C2; --line:#28344F;
+    --accent:#7D9BFF; --accent-ink:#0C1222; --sun:#FFC93C; --sun-ink:#14203A;
+    --tile-done:#E7ECF6; --tile-done-ink:#0C1222; --tile-done-muted:#46516C;
+    --map-water:#080F20; --map-land:#1A2742; --map-edge:#3A4F7C; --map-text:#E4E9F5; --map-muted:#93A0BE;
+    --map-card:#121B31;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0C1222; --surface:#151E35; --ink:#E7ECF6; --muted:#9AA6C2; --line:#28344F;
+  --accent:#7D9BFF; --accent-ink:#0C1222;
+  --tile-done:#E7ECF6; --tile-done-ink:#0C1222; --tile-done-muted:#46516C;
+  --map-water:#080F20; --map-land:#1A2742; --map-card:#121B31;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+  font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.55}
+h1,h2,h3{font-family:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;line-height:1.05;margin:0}
+a{color:var(--accent)}
+button{font:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+[hidden]{display:none!important}
+
+/* ---------- Hub ---------- */
+.hub-head{display:grid;gap:18px;margin:24px 0 36px}
+.hub-head h1{font-size:clamp(3rem,10vw,6.4rem);font-weight:800;letter-spacing:-.035em}
+.hub-head p{margin:0;max-width:56ch;color:var(--muted);font-size:1.1rem}
+.progress{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;max-width:640px}
+.progress span{height:14px;border-radius:2px;background:var(--line)}
+.progress span.on{background:var(--ink)}
+.progress-label{font-size:.95rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;list-style:none;padding:0;margin:0}
+.tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:150px;padding:14px 14px 16px;
+  border-radius:14px;text-decoration:none;color:inherit;border:2px dashed var(--line)}
+.tile .n{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:2.6rem;letter-spacing:-.04em;line-height:1}
+.tile .t{font-weight:700;font-size:1rem;line-height:1.25}
+.tile .b{font-size:.88rem;color:var(--muted);line-height:1.3;margin-top:2px}
+.tile.empty .n{color:var(--line)}
+.tile.done{background:var(--tile-done);color:var(--tile-done-ink);border:2px solid var(--tile-done)}
+.tile.done .b{color:var(--tile-done-muted)}
+.tile.done:hover{transform:translateY(-2px)}
+.tile.done{transition:transform .15s ease}
+.tile .ext{position:absolute;top:14px;right:14px;font-size:.78rem;color:var(--tile-done-muted)}
+.tile.next{border-color:var(--accent);border-style:solid}
+.grid li.wide{grid-column:span 2}
+.story{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:600;font-size:clamp(1.6rem,4.6vw,2.6rem);line-height:1.2;letter-spacing:-.015em;max-width:30ch;margin:12px 0 0}
+.tile.note{justify-content:flex-start;gap:10px}
+.tile.note:hover{transform:none}
+.note-text{margin:0;font-size:1rem;line-height:1.4;max-width:40ch}
+.tile.next .n{color:var(--accent)}
+
+/* ---------- Day pages shared ---------- */
+.back{display:inline-flex;align-items:center;gap:8px;font-weight:700;text-decoration:none;color:var(--ink);padding:8px 0}
+.day-head{margin:18px 0 26px;display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+.day-num{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:clamp(4rem,12vw,7rem);line-height:.8;letter-spacing:-.05em;color:var(--accent)}
+.day-head h2{font-size:clamp(1.9rem,5vw,3rem);font-weight:800;letter-spacing:-.02em}
+.day-head p{margin:6px 0 0;color:var(--muted);max-width:52ch}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:12px 20px;font-weight:700;cursor:pointer;
+  background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.btn:active{transform:scale(.98)}
+
+/* ---------- Day 3 ---------- */
+.reason-card{background:var(--surface);border:2px solid var(--ink);border-radius:20px;padding:clamp(22px,5vw,44px);
+  box-shadow:8px 8px 0 var(--sun);max-width:760px}
+.reason-count{color:var(--muted);font-size:.95rem;margin:0 0 14px}
+.reason-text{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:600;font-size:clamp(1.5rem,4.4vw,2.4rem);
+  line-height:1.15;letter-spacing:-.015em;min-height:3.5em;margin:0}
+.reason-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.case{margin-top:40px;max-width:760px}
+.case h3{font-size:1.5rem;margin-bottom:6px}
+.case-sub{color:var(--muted);margin:0 0 14px}
+.case ol{margin:0 0 18px;padding-left:1.4em}
+.case li{margin:6px 0}
+.case-empty{color:var(--muted);font-style:italic}
+.note{margin-top:28px;font-size:.92rem;color:var(--muted);max-width:62ch;border-left:4px solid var(--sun);padding-left:12px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:10px 18px;border-radius:999px;font-weight:700;z-index:50}
+
+/* ---------- Day 4 ---------- */
+.nas-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}
+@media (max-width:860px){.nas-layout{grid-template-columns:1fr}}
+.map-box{position:relative;background:var(--map-water);border-radius:18px;overflow:hidden;touch-action:none;aspect-ratio:1/1;max-height:78vh;width:100%;
+  cursor:grab;user-select:none;-webkit-user-select:none}
+.map-box.dragging{cursor:grabbing}
+.map-box svg{display:block;width:100%;height:100%}
+.boro{fill:var(--map-land);stroke:var(--map-edge);stroke-width:1;vector-effect:non-scaling-stroke}
+.boro-label{fill:var(--map-muted);font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:600;pointer-events:none}
+.pin{cursor:pointer}
+.pin circle.dot{fill:var(--pin);stroke:var(--map-water);vector-effect:non-scaling-stroke;stroke-width:2}
+.pin.active circle.dot{fill:var(--pin-active)}
+.pin circle.ring{fill:none;stroke:var(--pin-active);vector-effect:non-scaling-stroke;stroke-width:2;opacity:0}
+.pin.active circle.ring{opacity:1}
+.pin text{fill:var(--map-text);font-weight:700;paint-order:stroke;stroke:var(--map-water);stroke-width:3px;stroke-linejoin:round;pointer-events:none;
+  font-family:"Atkinson Hyperlegible",system-ui,sans-serif}
+.map-ctrl{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px}
+.map-ctrl button{width:42px;height:42px;border-radius:12px;border:1px solid var(--map-edge);background:var(--map-card);color:var(--map-text);
+  font-size:1.3rem;font-weight:700;cursor:pointer}
+.crosshair{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:2px solid var(--map-muted);border-radius:50%;
+  opacity:.5;pointer-events:none}
+.map-hint{position:absolute;left:12px;bottom:12px;right:70px;color:var(--map-text);background:var(--map-card);border:1px solid var(--map-edge);
+  border-radius:12px;padding:8px 12px;font-size:.88rem;line-height:1.35}
+.side{background:var(--map-card);color:var(--map-text);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.side h3{font-size:1.55rem;letter-spacing:-.01em}
+.side .where{color:var(--map-muted);margin:-8px 0 0;font-size:.95rem}
+.side ul{margin:0;padding-left:1.1em}
+.side li{margin:4px 0}
+.side .album{color:var(--map-muted);font-size:.88rem}
+.side .conn{margin:0;font-size:.96rem}
+.side .links{display:flex;gap:8px;flex-wrap:wrap}
+.side .links a{color:var(--map-text);border:1px solid var(--map-edge);border-radius:999px;padding:7px 14px;text-decoration:none;font-weight:700;font-size:.9rem}
+.side .verify{font-size:.82rem;color:var(--sun)}
+.sound-btn{align-self:flex-start;border:0;border-radius:999px;padding:11px 18px;font-weight:700;cursor:pointer;background:var(--pin);color:var(--sun-ink)}
+.sound-btn[aria-pressed="true"]{background:var(--map-edge);color:var(--map-text)}
+.eq{display:flex;gap:3px;align-items:flex-end;height:22px}
+.eq i{display:block;width:5px;background:var(--pin);border-radius:2px;height:30%}
+.eq.on i{animation:eq .5s ease-in-out infinite alternate}
+.eq.on i:nth-child(2){animation-delay:.12s}.eq.on i:nth-child(3){animation-delay:.24s}.eq.on i:nth-child(4){animation-delay:.36s}
+@keyframes eq{to{height:100%}}
+.beat-note{font-size:.82rem;color:var(--map-muted);margin:0}
+.place-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.place-list button{border:1px solid var(--map-edge);background:transparent;color:var(--map-text);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:.88rem}
+@media (prefers-reduced-motion: reduce){
+  .eq.on i{animation:none;height:70%}
+  .tile.done{transition:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= HUB ================= -->
+<div id="v-home" class="wrap">
+  <header class="hub-head">
+    <h1>30 days,<br>30 builds</h1>
+    <p>One small project every day. Tap a finished day to open it.</p>
+    <div class="progress" id="progress" aria-hidden="true"></div>
+    <div class="progress-label" id="progressLabel"></div>
+  </header>
+  <ul class="grid" id="grid"></ul>
+</div>
+
+<!-- ================= DAY 3 ================= -->
+<div id="v-day-3" class="wrap" hidden>
+  <a class="back" href="#">‹ All days</a>
+  <div class="day-head">
+    <div class="day-num">3</div>
+    <div>
+      <h2>The 5-credit case</h2>
+      <p>Reasons I should only take 5 credits next semester, generated on demand. Save the good ones and build your argument.</p>
+    </div>
+  </div>
+
+  <section class="reason-card" aria-live="polite">
+    <p class="reason-count" id="reasonCount">Reason 1 of 24</p>
+    <p class="reason-text" id="reasonText">Press the button for a reason.</p>
+    <div class="reason-actions">
+      <button class="btn" id="newReason">Give me a reason</button>
+      <button class="btn ghost" id="saveReason">Save to my case</button>
+      <button class="btn ghost" id="copyReason">Copy</button>
+    </div>
+  </section>
+
+  <section class="case">
+    <h3>My case</h3>
+    <p class="case-sub">Saved reasons, ready to paste into a message to your advisor (or your parents).</p>
+    <ol id="caseList"></ol>
+    <p class="case-empty" id="caseEmpty">No reasons saved yet.</p>
+    <div class="reason-actions">
+      <button class="btn" id="copyCase">Copy my case</button>
+      <button class="btn ghost" id="clearCase">Clear</button>
+    </div>
+  </section>
+
+  <p class="note">Worth knowing before you commit: dropping below full-time (often 12 credits for undergrads) can affect financial aid, scholarships, health insurance and housing at many schools. Check with your advisor first.</p>
+</div>
+
+<!-- ================= DAY 4 ================= -->
+<div id="v-day-4" class="wrap" hidden>
+  <a class="back" href="#">‹ All days</a>
+  <div class="day-head">
+    <div class="day-num">4</div>
+    <div>
+      <h2>Nas’s New York</h2>
+      <p>Places from Nas’s songs, pinned on a map of the five boroughs. Zoom into a pin and a beat starts playing.</p>
+    </div>
+  </div>
+
+  <div class="nas-layout">
+    <div class="map-box" id="mapBox">
+      <svg id="map" viewBox="0 0 560 570" role="img" aria-label="Map of New York City with pins for places from Nas songs">
+        <g id="world"></g>
+      </svg>
+      <div class="crosshair" aria-hidden="true"></div>
+      <div class="map-ctrl">
+        <button id="zoomIn" aria-label="Zoom in">+</button>
+        <button id="zoomOut" aria-label="Zoom out">−</button>
+        <button id="zoomReset" aria-label="Reset map" style="font-size:1rem">⟲</button>
+      </div>
+      <div class="map-hint" id="mapHint">Scroll, pinch or tap a pin to zoom in. Most of the action is in Queens.</div>
+    </div>
+
+    <aside class="side" id="side">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <button class="sound-btn" id="soundBtn" aria-pressed="false">Turn sound on</button>
+        <div class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div id="placeInfo">
+        <h3>Pick a place</h3>
+        <p class="where">Zoom into any pin, or jump straight there:</p>
+        <div class="place-list" id="placeList"></div>
+      </div>
+      <p class="beat-note">The beats are original loops built in your browser, styled after ’90s Queensbridge boom-bap. They aren’t Nas recordings, so use the links to hear the real songs.</p>
+    </aside>
+  </div>
+</div>
+
+<!-- ================= DAY 7 ================= -->
+<div id="v-day-7" class="wrap" hidden>
+  <a class="back" href="#">‹ All days</a>
+  <div class="day-head">
+    <div class="day-num">7</div>
+    <div><h2>Mason’s advice</h2></div>
+  </div>
+  <p class="story">I took Mason’s advice, and I ended up developing two incredible connections and leaving with a tray of fancy cheese.</p>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* =========================================================
+   HUB DATA — add a new day by adding an object here.
+   Use "route" for days built into this page, "href" for links.
+   ========================================================= */
+const DAYS = [
+  { n:1, title:"Wound Rounds", blurb:"Wound care simulator", href:"https://claude.ai/artifact/RecA1p93MVCXm6LWawVy1x" },
+  { n:2, title:"CV site", blurb:"The original CV simulation site", href:"https://claude.ai/artifact/MHQ3r2588rHp4CNhMiScit" },
+  { n:3, title:"The 5-credit case", blurb:"Reason generator", route:"day-3" },
+  { n:4, title:"Nas’s New York", blurb:"Song map of NYC", route:"day-4" },
+  { n:5, title:"Post-Op Rounds", blurb:"Surgical wounds with comorbidities", href:"https://claude.ai/artifact/5J5ZYyphfjqp7FyXNJTCcy" },
+  { n:6, title:"Final CV simulator", blurb:"Fit explorer with violin plots", href:"https://claude.ai/artifact/MHQ3r2588rHp4CNhMiScit" },
+  { n:7, title:"Mason’s advice", blurb:"How it went", route:"day-7" },
+  { n:8, title:"EID 326 midterm study", blurb:"Midterm study guide", href:"https://claude.ai/artifact/NT1fgCNdfxdfLccu3WMLrn" },
+  { n:9, title:"Astoria, rezoned", blurb:"Real estate and rezoning trends", href:"https://claude.ai/artifact/PJ66axes8xDTBV1zygx48g" },
+  { n:10, title:"The egg freezing calendar", blurb:"The science, day by day", href:"https://claude.ai/artifact/CasPc6ByFdXJLvZkB5m7kB" },
+  { n:11, title:"The hormone calendar", blurb:"How medications bend the curves", href:"https://claude.ai/artifact/4GkYnVWMzdaWcYjnkrdWEz" },
+  { n:12, title:"Interview fit map", blurb:"My stories meet what they offer", href:"https://claude.ai/artifact/NvPRhkMTPTS4mxcxUPMAcG" },
+  { n:13, title:"Bagel generator", blurb:"A baker’s dozen of nonsense", href:"https://claude.ai/artifact/YWNBiTyzGPcFnA7Z1W3GJY" },
+  { n:14, title:"Machine learning, by hand", blurb:"Four concepts you can poke at", href:"https://claude.ai/artifact/6FP93DzBRti1c85kGhuDCW" },
+  { n:15, title:"Bio 201 midterm 2", blurb:"Study site with tools and class problems", href:"https://claude.ai/artifact/NMEKqNtJAK2PVV4hkpfMrM" },
+  { n:16, title:"Things I hate", blurb:"Circle every pet peeve in one image", href:"https://claude.ai/artifact/Hi6H6heZd6LDkogpXFApFo" },
+  { n:17, title:"The heart, in light", blurb:"Voxel hearts, calm and stressed", href:"https://claude.ai/artifact/1q2KhEvpm7fXBmSdRPBjg6" },
+  { n:18, title:"Gait analysis", blurb:"Six walking patterns, phase by phase", href:"https://claude.ai/artifact/BTQWDJERj8FJwAgSVKVym4" },
+  { n:19, title:"Rush hour barista", blurb:"Survive the morning coffee line", href:"https://claude.ai/artifact/QWmFTRRdkydu7dzwVJJXKx" },
+  { n:20, title:"Quadriceps avoidance", blurb:"How ACL-deficient knees change gait", href:"https://claude.ai/artifact/TfbYoNkTcSMr6TSxYUD3ej" },
+  { n:21, title:"Electrochemical cell", blurb:"Build a cell, run CVs, get data", href:"https://claude.ai/artifact/L47yug8yFbSV9siV3t6fAf" },
+  { n:22, title:"Set in type", blurb:"A photo rebuilt from letters", href:"https://claude.ai/artifact/GmRgRFYHtQSMxNK9o7pip9" },
+  { n:23, title:"The endless gallery", blurb:"Met masterpieces on a Möbius strip", href:"https://claude.ai/artifact/8NaA58vY2w34x4LEKCogUC" },
+  { n:24, title:"Reading my gels", blurb:"p3340 and REG3, lane by lane", href:"https://claude.ai/artifact/5rCGwtQTLyhHJwD437jytV" },
+  { n:25, title:"The big salon", blurb:"38 NYC masterpieces, one endless wall", href:"https://claude.ai/artifact/QVcdgSQ1AHNZbXpJ3yq539" },
+  { n:26, title:"Point one percent", blurb:"My spectra and the cough syrup crisis", href:"https://claude.ai/artifact/4Du22gZ4jUP6cc5x6MMJuk" },
+  { n:27, title:"Art and Science", blurb:"Specimen jars in afternoon light", href:"https://claude.ai/artifact/NeEViSk76PyfvHfWnvtgAY" },
+  { n:29, title:"Ways to tear an ACL", blurb:"Mosh the mechanisms, Hewett 2005", href:"https://claude.ai/artifact/52QZ4rctHmJwgDbHd5u2ZZ" },
+  { n:30, title:"Reading peak separation", blurb:"My CV box plot, explained", href:"https://claude.ai/artifact/McsQRuACmTsU4LkjzgTXdz" },
+];
+const TOTAL = 30;
+
+function buildHub(){
+  const grid = document.getElementById('grid');
+  const prog = document.getElementById('progress');
+  const done = new Map(DAYS.map(d => [d.n, d]));
+  for(let i=1;i<=TOTAL;i++){
+    const d = done.get(i);
+    const li = document.createElement('li');
+    const s = document.createElement('span'); if(d) s.className='on'; prog.appendChild(s);
+    if(d && d.text){
+      const div = document.createElement('div');
+      div.className = 'tile done note';
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = i;
+      const p = document.createElement('p'); p.className = 'note-text'; p.textContent = d.text;
+      div.append(n, p);
+      li.className = 'wide';
+      li.appendChild(div);
+    } else if(d){
+      const a = document.createElement('a');
+      a.className='tile done';
+      if(d.route){ a.href='#'+d.route; }
+      else { a.href=d.href; a.target='_blank'; a.rel='noopener'; }
+      a.innerHTML = `<span class="n">${i}</span><span><span class="t">${d.title}</span><span class="b" style="display:block">${d.blurb}</span></span>`
+        + (d.href ? '<span class="ext">Opens new tab</span>' : '');
+      li.appendChild(a);
+    } else {
+      const div = document.createElement('div');
+      let first = 1; while(done.has(first)) first++;
+      const isNext = i === first;
+      div.className = 'tile empty' + (isNext ? ' next' : '');
+      div.innerHTML = `<span class="n">${i}</span><span class="b">${isNext ? 'Up next' : 'Coming soon'}</span>`;
+      li.appendChild(div);
+    }
+    grid.appendChild(li);
+  }
+  document.getElementById('progressLabel').textContent = `${DAYS.length} of ${TOTAL} done`;
+}
+
+/* ================= ROUTER ================= */
+const VIEWS = ['home','day-3','day-4','day-7'];
+function route(){
+  const h = location.hash.replace('#','');
+  const v = VIEWS.includes(h) ? h : 'home';
+  VIEWS.forEach(id => document.getElementById('v-'+id).hidden = id !== v);
+  if(v !== 'day-4') Beat.stop();
+  if(v === 'day-4') Map4.resize();
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange', route);
+
+/* ================= TOAST / COPY ================= */
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.hidden=true, 1800);
+}
+async function copyText(text){
+  try{ await navigator.clipboard.writeText(text); toast('Copied'); }
+  catch(e){
+    const ta = document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); toast('Copied'); }catch(_){ toast('Copy blocked, select the text instead'); }
+    ta.remove();
+  }
+}
+
+/* ================= DAY 3 ================= */
+const REASONS = [
+  "Five credits leaves room to actually understand things instead of cramming them the night before.",
+  "My GPA would like to be taken somewhere nice for once.",
+  "Sleep is a prerequisite for every class, and I keep failing it.",
+  "With fewer classes I could show up to all of them, which would be a first.",
+  "I’d finally have time to finish the other 26 days of this challenge.",
+  "One class done really well beats five classes done in a panic.",
+  "My future self has filed a formal complaint about last semester.",
+  "I could pick up a job and stop measuring my budget in ramen units.",
+  "Office hours would become a place I go, not a rumor I’ve heard about.",
+  "Burnout doesn’t come with partial credit.",
+  "The number of syllabus PDFs on my desktop needs to come down.",
+  "I’d read the assigned reading. The actual reading, not the summary of it.",
+  "Mental health counts toward my course load too.",
+  "Every professor I have would get the best version of me instead of the tired one.",
+  "I could try an internship or a research spot without dropping something mid-term.",
+  "Free time is when I build things like this website.",
+  "Paying for fewer credits while I figure out what I actually want is just smart budgeting.",
+  "My calendar currently looks like a game of Tetris I’m losing.",
+  "Cooking a real dinner is a life skill, and I’d like to learn it.",
+  "Quality over quantity is a whole philosophy for a reason.",
+  "I’d stop answering “how’s school?” with a long exhale.",
+  "Nobody hands out a medal for taking the most credits while miserable.",
+  "A lighter semester is a strategy, not a retreat.",
+  "Resting now makes next semester better, not just this one."
+];
+let bag = [], reasonsSeen = 0, current = null;
+const caseList = [];
+function nextReason(){
+  if(!bag.length){ bag = REASONS.map((_,i)=>i).sort(()=>Math.random()-.5); if(current!==null && bag[0]===current) bag.push(bag.shift()); }
+  current = bag.shift(); reasonsSeen++;
+  document.getElementById('reasonText').textContent = REASONS[current];
+  document.getElementById('reasonCount').textContent = `Reason ${reasonsSeen} · ${REASONS.length} in the deck`;
+  document.getElementById('newReason').textContent = 'Give me another';
+}
+function renderCase(){
+  const ol = document.getElementById('caseList');
+  ol.innerHTML = '';
+  caseList.forEach(i => { const li=document.createElement('li'); li.textContent=REASONS[i]; ol.appendChild(li); });
+  document.getElementById('caseEmpty').hidden = caseList.length>0;
+}
+document.getElementById('newReason').onclick = nextReason;
+document.getElementById('saveReason').onclick = () => {
+  if(current===null){ toast('Get a reason first'); return; }
+  if(caseList.includes(current)){ toast('Already in your case'); return; }
+  caseList.push(current); renderCase(); toast('Saved to your case');
+};
+document.getElementById('copyReason').onclick = () => current===null ? toast('Get a reason first') : copyText(REASONS[current]);
+document.getElementById('copyCase').onclick = () => {
+  if(!caseList.length){ toast('Save a reason first'); return; }
+  copyText("Why I’d like to take 5 credits next semester:\n\n" + caseList.map((i,k)=>`${k+1}. ${REASONS[i]}`).join('\n'));
+};
+document.getElementById('clearCase').onclick = () => { caseList.length=0; renderCase(); };
+document.getElementById('reasonCount').textContent = `${REASONS.length} reasons in the deck`;
+
+/* ================= DAY 4: BEAT ENGINE (original loops, Web Audio) ================= */
+const Beat = (() => {
+  let ctx=null, master=null, timer=null, step=0, nextTime=0, cfg=null, noiseBuf=null, enabled=false;
+  function init(){
+    if(ctx) return;
+    ctx = new (window.AudioContext||window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0.8;
+    const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate*0.5, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  }
+  const hz = (root, semi) => root * Math.pow(2, semi/12);
+  function kick(t){
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(42,t+.13);
+    g.gain.setValueAtTime(1,t); g.gain.exponentialRampToValueAtTime(.001,t+.42);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+.45);
+  }
+  function noise(t, freq, len, vol){
+    const s=ctx.createBufferSource(); s.buffer=noiseBuf;
+    const f=ctx.createBiquadFilter(); f.type='highpass'; f.frequency.value=freq;
+    const g=ctx.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+len);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t+len+.02);
+  }
+  function snare(t){
+    noise(t,1400,.2,.55);
+    const o=ctx.createOscillator(), g=ctx.createGain(); o.type='triangle'; o.frequency.value=190;
+    g.gain.setValueAtTime(.35,t); g.gain.exponentialRampToValueAtTime(.001,t+.1);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+.12);
+  }
+  function keys(t, freqs, len){
+    const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1700; f.connect(master);
+    freqs.forEach(fr => {
+      const o=ctx.createOscillator(), g=ctx.createGain(); o.type='triangle'; o.frequency.value=fr;
+      o.detune.value = (Math.random()-.5)*8;
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.07,t+.012); g.gain.exponentialRampToValueAtTime(.001,t+len);
+      o.connect(g); g.connect(f); o.start(t); o.stop(t+len+.05);
+    });
+  }
+  function bass(t, fr, len){
+    const o=ctx.createOscillator(), g=ctx.createGain(); o.type='sine'; o.frequency.value=fr;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.32,t+.01); g.gain.exponentialRampToValueAtTime(.001,t+len);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+len+.05);
+  }
+  function playStep(s, t){
+    const bar = Math.floor(s/16), st = s%16, sixteenth = 60/cfg.bpm/4;
+    const chordRoot = cfg.prog[bar % cfg.prog.length];
+    if(cfg.kick.includes(st)) kick(t);
+    if(st===4||st===12) snare(t);
+    if(st%2===0) noise(t,7000,.045,st%4===0?.09:.05);
+    if(st===0 || st===10) keys(t, cfg.chord.map(iv=>hz(cfg.root, chordRoot+iv)), st===0? sixteenth*9 : sixteenth*5);
+    if(cfg.bassSteps.includes(st)) bass(t, hz(cfg.root/2, chordRoot), sixteenth*2.5);
+  }
+  function schedule(){
+    const sixteenth = 60/cfg.bpm/4;
+    while(nextTime < ctx.currentTime + .12){
+      playStep(step, nextTime);
+      nextTime += sixteenth * (step%2===0 ? 1+cfg.swing : 1-cfg.swing);
+      step = (step+1) % 32;
+    }
+  }
+  return {
+    get enabled(){ return enabled; },
+    enable(){ init(); ctx.resume(); enabled = true; },
+    disable(){ enabled = false; this.stop(); },
+    play(c){
+      if(!enabled || !ctx) return;
+      if(cfg === c && timer) return;
+      this.stop(true); cfg = c; step = 0;
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setValueAtTime(0.0001, ctx.currentTime); master.gain.exponentialRampToValueAtTime(.8, ctx.currentTime+.3);
+      nextTime = ctx.currentTime + .06; timer = setInterval(schedule, 25);
+      document.getElementById('eq').classList.add('on');
+    },
+    stop(){
+      if(timer){ clearInterval(timer); timer=null; }
+      if(ctx && master){ master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(0.0001, ctx.currentTime, .08); }
+      cfg = null;
+      const eq = document.getElementById('eq'); if(eq) eq.classList.remove('on');
+    }
+  };
+})();
+
+/* ================= DAY 4: MAP DATA =================
+   Song-to-place links are a starter set. Double-check them
+   and add your own: just add an object to PLACES.        */
+const PLACES = [
+  { id:"qb", name:"Queensbridge Houses", where:"Long Island City, Queens", lng:-73.9455, lat:40.7555,
+    songs:[["Memory Lane (Sittin’ in da Park)","Illmatic, 1994"],["Represent","Illmatic, 1994"],["Queens Story","Life Is Good, 2012"]],
+    conn:"Where Nas grew up. The biggest public housing development in North America, and the center of almost everything on Illmatic.",
+    verify:false,
+    beat:{ bpm:88, root:220, chord:[0,3,7,10], prog:[0,-4], kick:[0,7,10], bassSteps:[0,7,10], swing:.12 } },
+  { id:"bridge", name:"Queensboro Bridge", where:"Between Queens and Manhattan", lng:-73.9545, lat:40.7570,
+    songs:[["Halftime","Illmatic, 1994"],["The World Is Yours","Illmatic, 1994"]],
+    conn:"The bridge that gives Queensbridge (“QB”) its name. QB pride runs through Nas’s whole catalog.",
+    verify:true,
+    beat:{ bpm:92, root:196, chord:[0,3,7,14], prog:[0,5], kick:[0,3,8,10], bassSteps:[0,3,8], swing:.1 } },
+  { id:"vernon", name:"Vernon Boulevard", where:"Long Island City, Queens", lng:-73.9480, lat:40.7440,
+    songs:[["Represent","Illmatic, 1994"]],
+    conn:"The main strip running past the projects along the East River.",
+    verify:true,
+    beat:{ bpm:86, root:233.08, chord:[0,3,7,10], prog:[0,-2,-4,-2], kick:[0,6,10], bassSteps:[0,6,10,14], swing:.14 } },
+  { id:"rikers", name:"Rikers Island", where:"East River, the Bronx", lng:-73.8810, lat:40.7930,
+    songs:[["One Love","Illmatic, 1994"]],
+    conn:"“One Love” is written as letters to friends who are locked up. Rikers is the city jail many of them would have passed through.",
+    verify:true,
+    beat:{ bpm:84, root:174.61, chord:[0,3,7,10], prog:[0,-5], kick:[0,7,11], bassSteps:[0,7,11], swing:.1 } },
+  { id:"marcy", name:"Marcy Houses", where:"Bedford-Stuyvesant, Brooklyn", lng:-73.9490, lat:40.6960,
+    songs:[["Ether","Stillmatic, 2001"]],
+    conn:"Jay-Z’s home projects. “Ether” was Nas’s answer in their famous Queens vs. Brooklyn battle.",
+    verify:false,
+    beat:{ bpm:95, root:207.65, chord:[0,3,7,10], prog:[0,1], kick:[0,2,7,10], bassSteps:[0,2,10], swing:.08 } },
+];
+
+const BOROS = {
+  "Manhattan":[[-74.019,40.700],[-74.012,40.704],[-74.009,40.713],[-74.013,40.730],[-74.010,40.752],[-73.998,40.771],[-73.983,40.792],[-73.958,40.826],[-73.944,40.850],[-73.929,40.877],[-73.910,40.873],[-73.927,40.860],[-73.933,40.836],[-73.934,40.808],[-73.928,40.800],[-73.943,40.782],[-73.972,40.745],[-73.971,40.727],[-73.977,40.711],[-73.999,40.708]],
+  "The Bronx":[[-73.933,40.836],[-73.927,40.860],[-73.910,40.873],[-73.918,40.880],[-73.910,40.915],[-73.860,40.905],[-73.786,40.885],[-73.790,40.840],[-73.835,40.805],[-73.890,40.800],[-73.925,40.802]],
+  "Queens":[[-73.962,40.740],[-73.950,40.752],[-73.942,40.768],[-73.912,40.795],[-73.870,40.785],[-73.835,40.800],[-73.770,40.795],[-73.730,40.765],[-73.700,40.740],[-73.725,40.700],[-73.740,40.650],[-73.770,40.610],[-73.830,40.640],[-73.860,40.660],[-73.870,40.690],[-73.900,40.700],[-73.925,40.710],[-73.935,40.725]],
+  "Rockaways":[[-73.940,40.545],[-73.870,40.565],[-73.770,40.590],[-73.740,40.595],[-73.745,40.605],[-73.800,40.600],[-73.880,40.575],[-73.940,40.556]],
+  "Brooklyn":[[-73.962,40.740],[-73.935,40.725],[-73.925,40.710],[-73.900,40.700],[-73.870,40.690],[-73.860,40.660],[-73.880,40.630],[-73.900,40.605],[-73.940,40.580],[-74.010,40.575],[-74.040,40.610],[-74.025,40.645],[-74.000,40.680],[-74.015,40.690],[-73.995,40.704],[-73.975,40.708],[-73.968,40.720]],
+  "Staten Island":[[-74.245,40.500],[-74.250,40.545],[-74.205,40.600],[-74.180,40.645],[-74.130,40.645],[-74.070,40.640],[-74.055,40.600],[-74.090,40.570],[-74.140,40.540],[-74.200,40.505]],
+  "Rikers":[[-73.893,40.797],[-73.872,40.799],[-73.866,40.790],[-73.880,40.785],[-73.892,40.789]],
+};
+const LABELS = { "Manhattan":[-73.985,40.775,-62], "The Bronx":[-73.865,40.855,0], "Queens":[-73.815,40.725,0], "Brooklyn":[-73.95,40.645,0], "Staten Island":[-74.155,40.585,0] };
+const proj = (lng,lat) => [ (lng+74.26)*1000, (40.92-lat)*1320 ];
+
+const Map4 = (() => {
+  const NS='http://www.w3.org/2000/svg';
+  const svg=document.getElementById('map'), world=document.getElementById('world'), box=document.getElementById('mapBox');
+  let s=1, tx=0, ty=0, active=null, anim=null;
+  const pinEls={};
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // draw boroughs
+  for(const [name, pts] of Object.entries(BOROS)){
+    const p=document.createElementNS(NS,'polygon');
+    p.setAttribute('points', pts.map(([a,b])=>proj(a,b).join(',')).join(' '));
+    p.setAttribute('class','boro'); world.appendChild(p);
+  }
+  const labelEls=[];
+  for(const [name,[lng,lat,rot]] of Object.entries(LABELS)){
+    const [x,y]=proj(lng,lat); const t=document.createElementNS(NS,'text');
+    t.setAttribute('class','boro-label'); t.setAttribute('text-anchor','middle'); t.textContent=name;
+    t.dataset.x=x; t.dataset.y=y; t.dataset.r=rot; world.appendChild(t); labelEls.push(t);
+  }
+  // draw pins
+  PLACES.forEach(pl=>{
+    const [x,y]=proj(pl.lng,pl.lat); pl.x=x; pl.y=y;
+    const g=document.createElementNS(NS,'g'); g.setAttribute('class','pin'); g.setAttribute('tabindex','0');
+    g.setAttribute('role','button'); g.setAttribute('aria-label',`Zoom to ${pl.name}`);
+    const ring=document.createElementNS(NS,'circle'); ring.setAttribute('class','ring');
+    const dot=document.createElementNS(NS,'circle'); dot.setAttribute('class','dot');
+    const tx_=document.createElementNS(NS,'text'); tx_.textContent=pl.name;
+    g.append(ring,dot,tx_); world.appendChild(g);
+    g.addEventListener('click', e=>{ e.stopPropagation(); flyTo(pl); });
+    g.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); flyTo(pl);} });
+    pinEls[pl.id]={g,ring,dot,text:tx_};
+  });
+  // quick-jump buttons
+  const list=document.getElementById('placeList');
+  PLACES.forEach(pl=>{ const b=document.createElement('button'); b.textContent=pl.name; b.onclick=()=>flyTo(pl); list.appendChild(b); });
+
+  function apply(){
+    world.setAttribute('transform',`translate(${tx} ${ty}) scale(${s})`);
+    for(const pl of PLACES){
+      const e=pinEls[pl.id];
+      e.dot.setAttribute('cx',pl.x); e.dot.setAttribute('cy',pl.y); e.dot.setAttribute('r',6.5/s);
+      e.ring.setAttribute('cx',pl.x); e.ring.setAttribute('cy',pl.y); e.ring.setAttribute('r',12/s);
+      e.text.setAttribute('x',pl.x+10/s); e.text.setAttribute('y',pl.y+4/s);
+      e.text.setAttribute('font-size',12/s); e.text.style.strokeWidth=(3/s)+'px';
+      e.text.style.display = s>=2.4 ? '' : 'none';
+    }
+    labelEls.forEach(t=>{
+      const fs=Math.max(10, 15/Math.sqrt(s))/s*1.6;
+      t.setAttribute('font-size', fs); t.setAttribute('x',t.dataset.x); t.setAttribute('y',t.dataset.y);
+      t.setAttribute('transform',`rotate(${t.dataset.r} ${t.dataset.x} ${t.dataset.y})`);
+      t.style.opacity = s>5 ? .35 : 1;
+    });
+    checkFocus();
+  }
+  function clamp(){
+    s=Math.min(10,Math.max(1,s));
+    const pad=120;
+    tx=Math.min(pad, Math.max(560-560*s-pad, tx));
+    ty=Math.min(pad, Math.max(570-570*s-pad, ty));
+  }
+  function toSvg(cx,cy){ const pt=svg.createSVGPoint(); pt.x=cx; pt.y=cy; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+  function zoomAt(px,py,factor){
+    const ns=Math.min(10,Math.max(1,s*factor)); const k=ns/s;
+    tx=px-(px-tx)*k; ty=py-(py-ty)*k; s=ns; clamp(); apply();
+  }
+  function center(){ return [280,285]; }
+  function flyTo(pl, target=5){
+    cancelAnimationFrame(anim);
+    const [cx,cy]=center();
+    const end={ s:target, tx:cx-pl.x*target, ty:cy-pl.y*target };
+    if(reduce){ s=end.s; tx=end.tx; ty=end.ty; clamp(); apply(); return; }
+    const start={s,tx,ty}, t0=performance.now(), dur=700;
+    const step=now=>{
+      const p=Math.min(1,(now-t0)/dur), e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+      s=start.s+(end.s-start.s)*e; tx=start.tx+(end.tx-start.tx)*e; ty=start.ty+(end.ty-start.ty)*e;
+      apply(); if(p<1) anim=requestAnimationFrame(step); else { clamp(); apply(); }
+    };
+    anim=requestAnimationFrame(step);
+  }
+  function checkFocus(){
+    let best=null, bd=Infinity; const [cx,cy]=center();
+    if(s>=3){
+      for(const pl of PLACES){
+        const sx=pl.x*s+tx, sy=pl.y*s+ty, d=Math.hypot(sx-cx,sy-cy);
+        if(d<bd){ bd=d; best=pl; }
+      }
+      if(bd>110) best=null;
+    }
+    if(best!==active){ setActive(best); }
+  }
+  function setActive(pl){
+    active=pl;
+    PLACES.forEach(p=>pinEls[p.id].g.classList.toggle('active', p===pl));
+    const info=document.getElementById('placeInfo'), hint=document.getElementById('mapHint');
+    if(!pl){
+      Beat.stop();
+      info.innerHTML=''; 
+      const h=document.createElement('h3'); h.textContent='Pick a place';
+      const p=document.createElement('p'); p.className='where'; p.textContent='Zoom into any pin, or jump straight there:';
+      info.append(h,p,list);
+      hint.textContent = s>=3 ? 'Move a pin into the center circle to play its beat.' : 'Scroll, pinch or tap a pin to zoom in. Most of the action is in Queens.';
+      return;
+    }
+    hint.textContent = Beat.enabled ? `Playing the ${pl.name} beat. Zoom out to stop.` : 'Turn sound on to hear this spot’s beat.';
+    const q = s=>encodeURIComponent('Nas '+s);
+    info.innerHTML = `
+      <h3>${pl.name}</h3>
+      <p class="where">${pl.where}</p>
+      <ul>${pl.songs.map(([t,a])=>`<li>“${t}” <span class="album">${a}</span></li>`).join('')}</ul>
+      <p class="conn">${pl.conn}</p>
+      ${pl.verify?'<p class="verify">Song connection still to double-check.</p>':''}
+      <div class="links">
+        <a href="https://open.spotify.com/search/${q(pl.songs[0][0])}" target="_blank" rel="noopener">Spotify</a>
+        <a href="https://www.youtube.com/results?search_query=${q(pl.songs[0][0])}" target="_blank" rel="noopener">YouTube</a>
+      </div>`;
+    Beat.play(pl.beat);
+  }
+
+  // wheel
+  box.addEventListener('wheel', e=>{ e.preventDefault(); const p=toSvg(e.clientX,e.clientY); cancelAnimationFrame(anim); zoomAt(p.x,p.y, Math.exp(-e.deltaY*0.0018)); }, {passive:false});
+  // drag + pinch
+  const ptrs=new Map(); let last=null, pinch=null;
+  box.addEventListener('pointerdown', e=>{
+    if(e.target.closest('.map-ctrl')) return;
+    box.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    cancelAnimationFrame(anim); box.classList.add('dragging');
+    if(ptrs.size===1) last=toSvg(e.clientX,e.clientY);
+    if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y)}; }
+  });
+  box.addEventListener('pointermove', e=>{
+    if(!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(ptrs.size===2 && pinch){
+      const [a,b]=[...ptrs.values()], d=Math.hypot(a.x-b.x,a.y-b.y);
+      const m=toSvg((a.x+b.x)/2,(a.y+b.y)/2); zoomAt(m.x,m.y,d/pinch.d); pinch.d=d;
+    } else if(ptrs.size===1 && last){
+      const p=toSvg(e.clientX,e.clientY); tx+=p.x-last.x; ty+=p.y-last.y; last=p; clamp(); apply();
+    }
+  });
+  const up=e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=null; if(ptrs.size===1){ const v=[...ptrs.values()][0]; last=toSvg(v.x,v.y);} if(!ptrs.size){ last=null; box.classList.remove('dragging'); } };
+  box.addEventListener('pointerup',up); box.addEventListener('pointercancel',up);
+
+  document.getElementById('zoomIn').onclick=()=>{ const [x,y]=center(); zoomAt(x,y,1.6); };
+  document.getElementById('zoomOut').onclick=()=>{ const [x,y]=center(); zoomAt(x,y,1/1.6); };
+  document.getElementById('zoomReset').onclick=()=>{ s=1; tx=0; ty=0; apply(); };
+
+  document.getElementById('soundBtn').onclick=e=>{
+    const btn=e.currentTarget;
+    if(Beat.enabled){ Beat.disable(); btn.textContent='Turn sound on'; btn.setAttribute('aria-pressed','false'); }
+    else { Beat.enable(); btn.textContent='Sound on'; btn.setAttribute('aria-pressed','true'); if(active) Beat.play(active.beat); }
+    const a=active; active=undefined; setActive(a||null);
+  };
+
+  apply();
+  return { resize(){ apply(); } };
+})();
+
+buildHub();
+route();
+</script>
+</body>
+</html>

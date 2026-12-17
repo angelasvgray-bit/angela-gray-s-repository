@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dose of Trust — datamosh editor</title>
+<style>
+:root{--bg:#0b0a09;--fg:#eee6d8;--ac:#e0a458;--mut:#8d8577}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Georgia,serif;padding:16px}
+main{max-width:1000px;margin:0 auto}h1{font-weight:400;letter-spacing:.04em;margin:.2em 0}h2{font-weight:400;color:var(--ac);font-size:18px;margin:22px 0 6px}
+canvas{width:100%;height:auto;display:block;background:#000;border:1px solid #2a2622}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;align-items:center}
+button{background:var(--ac);color:#111;border:0;padding:7px 14px;font:inherit;cursor:pointer}
+button.alt{background:#2a2622;color:var(--fg);padding:5px 9px}
+small{color:var(--mut)}input[type=file]{color:var(--mut)}
+input.t,.tr input[type=text],.card input[type=text]{width:58px;background:#1a1714;color:var(--fg);border:1px solid #3a342d;padding:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px}
+.card{border:1px solid #2a2622;padding:8px;font-size:13px}.card .nm{color:var(--ac);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card video,.card img{width:100%;max-height:130px;background:#000;margin:6px 0}
+.tr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid #2a2622;padding:6px 8px;margin:5px 0;font-size:13px}
+.tr .n{color:var(--ac);width:20px}.tr .h{cursor:grab;color:var(--mut);padding:0 4px}.tr .nm{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style></head><body><main>
+<h1>Dose of Trust</h1>
+<small>A datamosh editor. Add footage, build a timeline, press Play. The film has no text, only moving image.</small>
+<canvas id="c" width="960" height="540"></canvas>
+<div class="row"><button id="play">▶ Play</button><button id="stop" class="alt">■ Stop</button><button id="rec" class="alt">● Record .webm</button>
+<label>Mosh strength <input id="int" type="range" min="0.3" max="1.5" step="0.05" value="1"></label><small id="tot"></small></div>
+<h2>Timeline</h2>
+<div id="tl"></div>
+<small id="hint">Drag ⋮⋮ or use ↑ ↓ to reorder. <b>Style</b> is how a clip transforms out of the one before it. <b>Flow mosh</b>: the old picture is dragged by the new clip's movement as one smooth flowing surface, and the new clip's moving shapes show through it. <b>Pixel flow</b>: the same motion with chunky, crisp pixels. <b>Bloom</b>: the motion keeps repeating, so the old picture streaks and stretches. <b>Liquid melt</b>: softer, more painterly. <b>Smear</b> is how strong the dragging is (0 = plain cut). <b>Melt over</b> is how many seconds until the new clip fully takes over (0 = it holds). The new clip needs visible movement to push the old picture.</small>
+<h2>Footage library</h2>
+<input type="file" id="files" multiple accept="video/*,image/*"> <small>Add as many videos as you like. Scrub a preview, press "set" for In and Out (or type 1:25 or 85.5), then "add to timeline". You can add the same video many times with different ranges.</small>
+<div id="lib" class="grid" style="margin-top:10px"></div>
+<script>
+const $=id=>document.getElementById(id);
+const W=480,H=270,B=10,BX=W/B,BY=H/B;
+const out=$('c'),o=out.getContext('2d');
+const sc=document.createElement('canvas');sc.width=W;sc.height=H;const s=sc.getContext('2d',{willReadFrequently:true});
+const bc=document.createElement('canvas');bc.width=W;bc.height=H;const b=bc.getContext('2d');
+const outImg=b.createImageData(W,H),out32=new Uint32Array(outImg.data.buffer);
+let bufA=new Float32Array(W*H*3),bufB=new Float32Array(W*H*3),started=false,cutFlag=false,pendingCut=false;
+const prevG=new Uint8Array(W*H),curG=new Uint8Array(W*H),vx=new Float32Array(BX*BY),vy=new Float32Array(BX*BY),rx=new Float32Array(BX*BY),ry=new Float32Array(BX*BY);
+const pt=v=>{v=String(v).trim();if(v.includes(':'))return v.split(':').map(Number).reduce((a,x)=>a*60+(x||0),0);return parseFloat(v)};
+const lib=[],TL=[];let starts=[],total=0;
+// ---------- library ----------
+$('files').onchange=e=>{for(const f of e.target.files)addLib(f);e.target.value=''};
+function addLib(f){
+ const u=URL.createObjectURL(f),isV=f.type.startsWith('video')||/\.(mp4|mov|webm|m4v)$/i.test(f.name);
+ const it={name:f.name,isV};let el;const card=document.createElement('div');card.className='card';
+ const nm=document.createElement('div');nm.className='nm';nm.textContent=f.name;card.appendChild(nm);
+ if(isV){el=document.createElement('video');el.src=u;el.muted=true;el.playsInline=true;el.controls=true;el.preload='auto';
+  el.onerror=()=>card.insertAdjacentHTML('beforeend','<small>This browser cannot decode that file. Convert it to H.264 .mp4.</small>')}
+ else{el=new Image();el.src=u}
+ it.el=el;card.appendChild(el);lib.push(it);
+ const ctl=document.createElement('div');
+ ctl.innerHTML=isV?'In <input type="text" class="a" value="0"> <button class="alt" type="button">set</button> Out <input type="text" class="z"> <button class="alt" type="button">set</button> <button type="button">+ timeline</button>':'<button type="button">+ add to timeline (4 s)</button>';
+ card.appendChild(ctl);$('lib').appendChild(card);
+ const bs=ctl.querySelectorAll('button');
+ if(isV){const A=ctl.querySelector('.a'),Z=ctl.querySelector('.z');
+  el.onloadedmetadata=()=>{Z.value=el.duration.toFixed(1)};
+  bs[0].onclick=()=>A.value=el.currentTime.toFixed(1);bs[1].onclick=()=>Z.value=el.currentTime.toFixed(1);
+  bs[2].onclick=()=>{const a=pt(A.value)||0;let z=pt(Z.value);if(!(z>a))z=el.duration||a+4;TL.push({item:it,a,z,d:4,s:TL.length?0.9:0,h:4,st:'flow'});renderTL()}}
+ else bs[0].onclick=()=>{TL.push({item:it,a:0,z:4,d:4,s:TL.length?0.9:0,h:4,st:'flow'});renderTL()}}
+// ---------- timeline ----------
+const dur=e=>e.item.isV?Math.max(.2,e.z-e.a):Math.max(.2,e.d);
+function plan(){starts=[];total=0;TL.forEach(e=>{starts.push(total);total+=dur(e)});$('tot').textContent=TL.length?`${TL.length} clips · ${total.toFixed(1)} s`:'Timeline is empty'}
+function renderTL(){const box=$('tl');box.innerHTML='';
+ TL.forEach((e,i)=>{const r=document.createElement('div');r.className='tr';
+  r.innerHTML='<span class="h" title="drag to reorder">⋮⋮</span><span class="n"></span><span class="nm"></span>'+
+   (e.item.isV?' In <input type="text" class="a"> Out <input type="text" class="z">':' Length <input type="text" class="dd"> s')+
+   ' <label>Style <select class="st"><option value="flow">Flow mosh</option><option value="pixel">Pixel flow (chunky pixels)</option><option value="bloom">Bloom (long smears)</option><option value="melt">Liquid melt</option></select></label> <label>Smear <input type="range" class="sm" min="0" max="1" step="0.05"></label> <label>Melt over <input type="text" class="hl"> s</label> <button class="alt u" type="button">↑</button><button class="alt dn" type="button">↓</button><button class="alt cp" type="button">⧉</button><button class="alt x" type="button">✕</button>';
+  r.querySelector('.n').textContent=i+1;r.querySelector('.nm').textContent=e.item.name;
+  r.querySelector('.st').value=e.st||'flow';r.querySelector('.st').onchange=ev=>e.st=ev.target.value;r.querySelector('.sm').value=e.s;r.querySelector('.sm').oninput=ev=>e.s=+ev.target.value;
+  r.querySelector('.hl').value=e.h;r.querySelector('.hl').onchange=ev=>{e.h=pt(ev.target.value)||0};
+  if(e.item.isV){const A=r.querySelector('.a'),Z=r.querySelector('.z');A.value=e.a.toFixed(1);Z.value=e.z.toFixed(1);
+   A.onchange=()=>{e.a=pt(A.value)||0;plan()};Z.onchange=()=>{e.z=pt(Z.value)||e.a+1;plan()}}
+  else{const D=r.querySelector('.dd');D.value=e.d;D.onchange=()=>{e.d=pt(D.value)||4;plan()}}
+  const mv=(f,t)=>{TL.splice(t,0,TL.splice(f,1)[0]);renderTL()};
+  r.querySelector('.u').onclick=()=>{if(i>0)mv(i,i-1)};r.querySelector('.dn').onclick=()=>{if(i<TL.length-1)mv(i,i+1)};
+  r.querySelector('.cp').onclick=()=>{TL.splice(i+1,0,{...e});renderTL()};r.querySelector('.x').onclick=()=>{TL.splice(i,1);renderTL()};
+  const h=r.querySelector('.h');h.draggable=true;h.ondragstart=ev=>ev.dataTransfer.setData('text',i);
+  r.ondragover=ev=>ev.preventDefault();r.ondrop=ev=>{ev.preventDefault();const f=+ev.dataTransfer.getData('text');if(f!==i&&!isNaN(f))mv(f,i)};
+  box.appendChild(r)});plan()}
+// ---------- datamosh engine ----------
+function cover(el){s.fillStyle='#000';s.fillRect(0,0,W,H);const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;if(!w)return false;
+ const r=Math.max(W/w,H/h);s.drawImage(el,(W-w*r)/2,(H-h*r)/2,w*r,h*r);return true}
+let pixSize=1;
+const prevRGB=new Float32Array(W*H*3);
+function copyFrame(dp,dst){for(let i=0,j=0,k=0;i<W*H;i++,j+=4,k+=3){dst[k]=dp[j];dst[k+1]=dp[j+1];dst[k+2]=dp[j+2]}}
+// Block motion search on the NEW clip (coarse, then refine to 1 px). Gives each block a vector and a "how badly did it match" score.
+function estimate(Bk,nx,ny,oX,oY,oS,R){
+ for(let by=0;by<ny;by++)for(let bx=0;bx<nx;bx++){const x0=bx*Bk,y0=by*Bk;
+  const sad=(tx,ty)=>{let a=0,n=0;for(let yy=1;yy<Bk;yy+=2)for(let xx=1;xx<Bk;xx+=2){const px=Math.min(W-1,Math.max(0,x0+xx-tx)),py=Math.min(H-1,Math.max(0,y0+yy-ty));a+=Math.abs(curG[(y0+yy)*W+x0+xx]-prevG[py*W+px]);n++}return a/n};
+  let best=sad(0,0)-.3,mx=0,my=0;
+  for(let ty=-R;ty<=R;ty+=2)for(let tx=-R;tx<=R;tx+=2){const v=sad(tx,ty)+(Math.abs(tx)+Math.abs(ty))*.02;if(v<best){best=v;mx=tx;my=ty}}
+  const cx=mx,cy=my;for(let ty=cy-1;ty<=cy+1;ty++)for(let tx=cx-1;tx<=cx+1;tx++){const v=sad(tx,ty)+(Math.abs(tx)+Math.abs(ty))*.02;if(v<best){best=v;mx=tx;my=ty}}
+  oX[by*nx+bx]=mx;oY[by*nx+bx]=my;if(oS)oS[by*nx+bx]=best}}
+// Dense-flow datamosh: no tiles. The new clip's motion is measured, smoothed into a continuous field, and used to drag the OLD picture
+// pixel by pixel. The new clip's own frame-to-frame changes are printed on top (residual), so its moving shapes show through the old image.
+const tmpA=new Float32Array(3),tmpB=new Float32Array(3);
+function fetch3(buf,sx,sy,nn,o3){
+ if(nn){const x=Math.min(W-1,Math.max(0,Math.round(sx))),y=Math.min(H-1,Math.max(0,Math.round(sy))),k=(y*W+x)*3;o3[0]=buf[k];o3[1]=buf[k+1];o3[2]=buf[k+2];return}
+ sx=Math.max(0,Math.min(W-1.001,sx));sy=Math.max(0,Math.min(H-1.001,sy));
+ const x0=sx|0,y0=sy|0,ax=sx-x0,ay=sy-y0,i0=(y0*W+x0)*3,i2=i0+W*3,w0=(1-ax)*(1-ay),w1=ax*(1-ay),w2=(1-ax)*ay,w3=ax*ay;
+ for(let c=0;c<3;c++)o3[c]=buf[i0+c]*w0+buf[i0+3+c]*w1+buf[i2+c]*w2+buf[i2+3+c]*w3}
+function moshFlow(dp,sm,tc,melt,dt,mode){
+ const bl=mode==='bloom',ml=mode==='melt',nn=mode==='pixel';
+ const g=bl?1+sm*3:ml?1+sm*2.5:1+sm*1.6,ts=bl?.12:ml?.55:.5,res=ml?0:bl?.3:1,bmin=ml?.08:.03;
+ for(let by=0;by<BY;by++)for(let bx=0;bx<BX;bx++){let sx=0,sy=0,n=0;
+  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const X=bx+i,Y=by+j;if(X<0||Y<0||X>=BX||Y>=BY)continue;sx+=rx[Y*BX+X];sy+=ry[Y*BX+X];n++}
+  const k=by*BX+bx;vx[k]+=(sx/n-vx[k])*ts;vy[k]+=(sy/n-vy[k])*ts}
+ const p=melt>0?Math.min(1,tc/melt):0,base=bmin+5*p*p,src=bufA,dst=bufB;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const fx=Math.min(BX-1,Math.max(0,(x+.5)/B-.5)),fy=Math.min(BY-1,Math.max(0,(y+.5)/B-.5));
+  const ix=Math.min(BX-2,Math.floor(fx)),iy=Math.min(BY-2,Math.floor(fy)),tx=fx-ix,ty=fy-iy,k=iy*BX+ix;
+  const vX=(vx[k]*(1-tx)+vx[k+1]*tx)*(1-ty)+(vx[k+BX]*(1-tx)+vx[k+BX+1]*tx)*ty;
+  const vY=(vy[k]*(1-tx)+vy[k+1]*tx)*(1-ty)+(vy[k+BX]*(1-tx)+vy[k+BX+1]*tx)*ty;
+  fetch3(src,x-vX*g,y-vY*g,nn,tmpA);
+  const j4=(y*W+x)*4,o3=(y*W+x)*3;
+  if(res>0){fetch3(prevRGB,x-vX,y-vY,nn,tmpB);for(let c=0;c<3;c++)tmpA[c]+=(dp[j4+c]-tmpB[c])*res}
+  const rate=base*(1+.12*Math.hypot(vX,vY)*g),a=dt*rate/(1+dt*rate);
+  for(let c=0;c<3;c++){const v=tmpA[c]<0?0:tmpA[c]>255?255:tmpA[c];dst[o3+c]=v+(dp[j4+c]-v)*a}}
+ bufA=dst;bufB=src}
+function moshCore(img,sm,tc,melt,dt,st){
+ const dp=img.data;
+ for(let i=0,j=0;i<W*H;i++,j+=4)curG[i]=(dp[j]*3+dp[j+1]*6+dp[j+2])/10;
+ if(!started){copyFrame(dp,bufA);started=true;prevG.set(curG);vx.fill(0);vy.fill(0);return}
+ if(cutFlag){cutFlag=false;prevG.set(curG);vx.fill(0);vy.fill(0);if(sm<=0)copyFrame(dp,bufA);return}
+ if(sm<=0){copyFrame(dp,bufA);prevG.set(curG);return}
+ estimate(B,BX,BY,rx,ry,null,8);moshFlow(dp,sm,tc,melt,dt,st);
+ prevG.set(curG)}
+function moshStep(img,sm,tc,melt,dt,st){pixSize=(st==='pixel'&&sm>0)?3:1;moshCore(img,sm,tc,melt,dt,st);copyFrame(img.data,prevRGB)}
+// ---------- playback ----------
+let playing=false,T0=0,cur=-1,rec=null,chunks=[];
+function render(t){{const d=outImg.data,ps=pixSize;for(let y=0;y<H;y++)for(let x=0;x<W;x++){let sx=x,sy=y;if(ps>1){sx=Math.min(W-1,((x/ps|0)*ps)+(ps>>1));sy=Math.min(H-1,((y/ps|0)*ps)+(ps>>1))}const k=(sy*W+sx)*3,j=(y*W+x)*4;d[j]=bufA[k];d[j+1]=bufA[k+1];d[j+2]=bufA[k+2];d[j+3]=255}}b.putImageData(outImg,0,0);o.fillStyle='#000';o.fillRect(0,0,960,540);o.imageSmoothingEnabled=pixSize===1;o.drawImage(bc,0,0,960,540);
+ if(t>total-2){o.fillStyle=`rgba(0,0,0,${Math.min(1,(t-total+2)/2)})`;o.fillRect(0,0,960,540)}}
+function stopPlay(){playing=false;lib.forEach(l=>l.isV&&l.el.pause());if(rec&&rec.state!=='inactive')rec.stop()}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-(frame.l||now))/1000)||.033;frame.l=now;
+ if(!playing){o.fillStyle='#000';o.fillRect(0,0,960,540);return}
+ const t=(now-T0)/1000;if(t>=total){stopPlay();return}
+ let idx=0;while(idx<TL.length-1&&t>=starts[idx+1])idx++;
+ const e=TL[idx],el=e.item.el,I=+$('int').value;
+ if(idx!==cur){cur=idx;lib.forEach(l=>l.isV&&l.el.pause());
+  if(e.item.isV){pendingCut=true;el.currentTime=e.a;el.play().catch(()=>{})}else{pendingCut=false;cutFlag=true}}
+ if(pendingCut){if(!el.seeking&&el.readyState>=2)pendingCut=false,cutFlag=true;else{render(t);return}}
+ cover(el);const img=s.getImageData(0,0,W,H);
+ moshStep(img,e.s>0?Math.min(1,e.s*I):0,t-starts[idx],e.h,dt,e.st);render(t)}
+function start(){if(!TL.length){$('tot').textContent='Add at least one clip to the timeline first.';return}
+ plan();started=false;cutFlag=false;pendingCut=false;cur=-1;T0=performance.now();playing=true}
+$('play').onclick=start;$('stop').onclick=stopPlay;
+$('rec').onclick=()=>{if(!TL.length)return start();const st=out.captureStream(30);chunks=[];rec=new MediaRecorder(st,{mimeType:'video/webm'});
+ rec.ondataavailable=e=>chunks.push(e.data);
+ rec.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));a.download='dose-of-trust.webm';a.click()};
+ rec.start();start()};
+renderTL();requestAnimationFrame(frame);
+</script></main></body></html>
